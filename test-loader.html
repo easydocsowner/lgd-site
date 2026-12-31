@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Test Loader</title>
+<style>
+  body { margin: 0; background: #faf9f6; font-family: system-ui; min-height: 100vh; display: grid; place-items: center; }
+  .scene { width: 140px; height: 180px; position: relative; display: grid; place-items: center; }
+  .bottle { width: 80px; height: 130px; animation: spin 1.5s linear infinite; transform-origin: 50% 55%; }
+  .bottle svg { width: 100%; height: 100%; display: block; }
+  .body   { fill: #fef9e7; stroke: #1a3d2e; stroke-width: 2.5; stroke-linejoin: round; }
+  .liquid { fill: #22c55e; opacity: 0.9; }
+  .cap    { fill: #1a3d2e; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .debug { position: fixed; bottom: 10px; left: 10px; right: 10px; background: #000; color: #0f0; font-family: monospace; font-size: 11px; padding: 10px; border-radius: 6px; white-space: pre-wrap; line-height: 1.5; }
+</style>
+<style id="refresh-v22">
+.charts-grid { display: grid; gap: 12px; margin-top: 16px; }
+@media (min-width: 640px) { .charts-grid { grid-template-columns: repeat(3, 1fr); } }
+.chart-card {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 16px; padding: 14px;
+}
+.chart-card h3 {
+  font-family: var(--f-body); font-size: .7rem; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--muted); font-weight: 800; margin-bottom: 10px;
+}
+.chart-card > div { color: var(--ink); }
+</style>
+<style id="refresh-v23">
+.activity-summary {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 14px 0;
+}
+@media (min-width: 640px) { .activity-summary { grid-template-columns: repeat(4, 1fr); } }
+.act-metric {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 14px; padding: 12px 10px; text-align: left;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.act-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 800; }
+.act-metric strong { font-family: var(--f-display); font-size: 1.35rem; font-weight: 800; color: var(--green); line-height: 1; }
+.act-trend { font-size: .7rem; color: var(--muted); font-weight: 600; }
+.act-trend.up { color: #16a34a; }
+.act-trend.down { color: #ef4444; }
+
+.charts-grid {
+  display: grid; gap: 12px; margin-top: 16px;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 640px) { .charts-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 900px) { .charts-grid { grid-template-columns: repeat(2, 1fr); } .chart-wide { grid-column: span 2; } }
+
+.chart-card {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 16px; padding: 14px;
+  min-height: 180px;
+}
+.chart-card.chart-wide { min-height: 240px; }
+.chart-card h3 {
+  font-family: var(--f-body); font-size: .72rem; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--muted); font-weight: 800; margin-bottom: 12px;
+}
+.chart-card > div { color: var(--ink); min-height: 120px; }
+</style>
+<style id="refresh-v25">
+.footer-social-bar {
+  padding: 22px 0 18px;
+  border-top: 1px solid rgba(255,255,255,0.1);
+  margin-top: 6px;
+  text-align: center;
+}
+.footer-social-title {
+  font-size: .7rem;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  font-weight: 800;
+  color: #9fc7b0;
+  margin-bottom: 12px;
+}
+.footer-social-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.social-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: .85rem;
+  transition: transform .15s, box-shadow .2s, background .2s;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1;
+}
+.social-pill svg { width: 18px; height: 18px; flex-shrink: 0; }
+.social-pill.fb {
+  background: #1877F2;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(24,119,242,.35);
+}
+.social-pill.wa {
+  background: #25D366;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(37,211,102,.35);
+}
+.social-pill.fb:hover, .social-pill.wa:hover { transform: translateY(-2px); }
+.social-pill.coming {
+  background: rgba(255,255,255,.06);
+  color: #9fc7b0;
+  box-shadow: none;
+  border-color: rgba(255,255,255,.15);
+}
+.social-pill.coming:hover { background: rgba(255,255,255,.10); }
+.social-pill.coming em {
+  font-style: normal;
+  font-size: .6rem;
+  background: rgba(255,255,255,.18);
+  padding: 2px 7px;
+  border-radius: 999px;
+  margin-left: 4px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-weight: 800;
+}
+</style>
+</head>
+<body>
+  <div class="scene">
+    <div class="bottle" id="bottle">
+      <svg viewBox="0 0 80 130" xmlns="http://www.w3.org/2000/svg">
+        <path class="body" d="M32 22 L32 42 Q32 52 22 62 Q16 68 16 78 L16 118 Q16 126 24 126 L56 126 Q64 126 64 118 L64 78 Q64 68 58 62 Q48 52 48 42 L48 22 Z"/>
+        <rect class="liquid" x="22" y="88" width="36" height="32" rx="2"/>
+        <rect class="cap" x="30" y="14" width="20" height="10" rx="2"/>
+        <rect class="cap" x="28" y="22" width="24" height="4" rx="1"/>
+      </svg>
+    </div>
+  </div>
+  <div class="debug" id="debug">Chargement…</div>
+  <script>
+    const rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const b = document.getElementById('bottle');
+    const anim = getComputedStyle(b).animation;
+    const d = document.getElementById('debug');
+    d.textContent = 'reduced-motion: ' + rm + '\n' + 'animation CSS: ' + anim;
+
+    // Test réel : est-ce que l'angle change ?
+    let lastAngle = 0, moved = 0;
+    const check = setInterval(() => {
+      const m = getComputedStyle(b).transform;
+      if (m && m !== 'none') {
+        const match = m.match(/matrix\(([^)]+)\)/);
+        if (match) {
+          const p = match[1].split(',');
+          const angle = Math.round(Math.atan2(parseFloat(p[1]), parseFloat(p[0])) * 180 / Math.PI);
+          if (angle !== lastAngle) { moved++; lastAngle = angle; }
+        }
+      }
+      if (moved >= 3) {
+        d.textContent += '\n✅ LA BOUTEILLE TOURNE (angle change)';
+        clearInterval(check);
+      }
+    }, 200);
+    setTimeout(() => {
+      if (moved < 2) {
+        d.textContent += '\n❌ LA BOUTEILLE NE TOURNE PAS';
+        d.textContent += '\n→ vérifie Paramètres Android → Accessibilité → Supprimer les animations';
+      }
+    }, 1500);
+  </script>
+</body>
+</html>

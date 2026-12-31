@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Diagnostic — LGD</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 18px; font-family: system-ui, sans-serif; }
+  h1 { margin-bottom: 10px; }
+  pre {
+    background: #0d2015; color: #86efac; padding: 14px;
+    border-radius: 12px; font-size: .74rem; line-height: 1.6;
+    white-space: pre-wrap; word-break: break-word;
+    font-family: monospace; overflow-x: auto;
+  }
+  .btn-row { display: grid; gap: 8px; margin-top: 14px; grid-template-columns: 1fr 1fr; }
+  .btn-row button {
+    padding: 11px 14px; border-radius: 999px; border: 1.5px solid var(--border, #ddd);
+    background: var(--surface, #fff); color: var(--ink, #111);
+    font-weight: 700; font-size: .82rem; cursor: pointer; font-family: inherit;
+  }
+  .btn-row button.danger { background: #b91c1c; color: #fff; border-color: transparent; }
+  .btn-row button.ok { background: linear-gradient(135deg, #16a34a, #22c55e); color: #fff; border-color: transparent; }
+</style>
+<style id="refresh-v25">
+.footer-social-bar {
+  padding: 22px 0 18px;
+  border-top: 1px solid rgba(255,255,255,0.1);
+  margin-top: 6px;
+  text-align: center;
+}
+.footer-social-title {
+  font-size: .7rem;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  font-weight: 800;
+  color: #9fc7b0;
+  margin-bottom: 12px;
+}
+.footer-social-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.social-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: .85rem;
+  transition: transform .15s, box-shadow .2s, background .2s;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1;
+}
+.social-pill svg { width: 18px; height: 18px; flex-shrink: 0; }
+.social-pill.fb {
+  background: #1877F2;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(24,119,242,.35);
+}
+.social-pill.wa {
+  background: #25D366;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(37,211,102,.35);
+}
+.social-pill.fb:hover, .social-pill.wa:hover { transform: translateY(-2px); }
+.social-pill.coming {
+  background: rgba(255,255,255,.06);
+  color: #9fc7b0;
+  box-shadow: none;
+  border-color: rgba(255,255,255,.15);
+}
+.social-pill.coming:hover { background: rgba(255,255,255,.10); }
+.social-pill.coming em {
+  font-style: normal;
+  font-size: .6rem;
+  background: rgba(255,255,255,.18);
+  padding: 2px 7px;
+  border-radius: 999px;
+  margin-left: 4px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-weight: 800;
+}
+</style>
+</head>
+<body>
+<h1>🩺 Diagnostic + Nettoyage LGD</h1>
+<p style="color:#666;font-size:.85rem;margin-bottom:12px">Cette page montre l'état du stockage. Utilise les boutons si le stockage est plein.</p>
+<pre id="out">Calcul en cours...</pre>
+<div class="btn-row">
+  <button class="danger" onclick="doClear('lgdVisits','les visites')">🗑 Vider les visites</button>
+  <button class="danger" onclick="doClear('lgdOrders','les commandes')">🗑 Vider les commandes</button>
+  <button class="danger" onclick="doClear('lgdNotifications','les notifications')">🗑 Vider les notifications</button>
+  <button class="danger" onclick="doClear('lgdRatings','les notes/suggestions')">🗑 Vider notes/suggestions</button>
+  <button class="danger" onclick="doClear('lgdPosts','les actualités')">🗑 Vider les actualités</button>
+  <button class="ok" onclick="if(confirm('Remettre le code admin à lgd2026 ?')){localStorage.removeItem('lgdAdminPass');sessionStorage.removeItem('lgdAdminAuth');alert('✓ Code admin remis à lgd2026');location.reload();}">🔑 Reset code admin</button>
+</div>
+
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script src="visits.js"></script>
+<script>
+function doClear(key, label) {
+  if (!confirm("Vider " + label + " ?")) return;
+  localStorage.removeItem(key);
+  alert("✓ " + label + " vidé(s).");
+  location.reload();
+}
+
+var out = [];
+try {
+  var total = 0, rows = [];
+  for (var i = 0; i < localStorage.length; i++) {
+    var k = localStorage.key(i);
+    var v = localStorage.getItem(k) || "";
+    var sz = new Blob([v]).size;
+    total += sz;
+    rows.push({ k: k, s: sz });
+  }
+  rows.sort(function(a,b){ return b.s - a.s; });
+
+  out.push("=== STOCKAGE localStorage ===");
+  out.push("Total utilisé : " + (total/1024/1024).toFixed(2) + " Mo (limite ~5 Mo)");
+  var etat = total/1024/1024 > 4.5 ? "🔴 PLEIN — vide des données" : total/1024/1024 > 3.5 ? "🟡 presque plein" : "🟢 OK";
+  out.push("État : " + etat);
+  out.push("");
+  out.push("Détail par clé (top 15) :");
+  rows.slice(0, 15).forEach(function(r){
+    out.push("  " + r.k.padEnd(32) + (r.s/1024).toFixed(1).padStart(8) + " Ko");
+  });
+  out.push("");
+
+  out.push("=== DONNÉES ===");
+  function cnt(key){ try { var x = JSON.parse(localStorage.getItem(key)||"[]"); return x.length; } catch(e){ return "?"; } }
+  out.push("Produits (data.js)      : " + PRODUITS.length);
+  out.push("Produits admin (extra)  : " + cnt("lgdAdminProducts"));
+  out.push("Produits supprimés      : " + cnt("lgdDeletedProducts"));
+  out.push("Commandes               : " + cnt("lgdOrders"));
+  out.push("Comptes                 : " + cnt("lgdUsers"));
+  out.push("Visites                 : " + cnt("lgdVisits"));
+  out.push("Posts (actualités)      : " + cnt("lgdPosts"));
+  out.push("Notifications           : " + cnt("lgdNotifications"));
+  out.push("Notes/suggestions       : " + cnt("lgdRatings"));
+  out.push("");
+
+  out.push("=== FONCTIONS ===");
+  ["lgdAddPost","lgdGetOrders","lgdGetUsers","lgdRegister","lgdLogin","lgdAdminPass","lgdGetVisits"].forEach(function(f){
+    out.push("  " + f.padEnd(20) + " : " + (typeof window[f]));
+  });
+  out.push("");
+
+  out.push("=== MOT DE PASSE ===");
+  var p = localStorage.getItem("lgdAdminPass");
+  out.push("  Code stocké  : " + (p ? ('"' + p + '"') : "non défini → utilise lgd2026"));
+  out.push("  Session active : " + (sessionStorage.getItem("lgdAdminAuth") === "1" ? "OUI" : "non"));
+  out.push("");
+
+  out.push("=== TEST D'ÉCRITURE (100 Ko) ===");
+  try {
+    localStorage.setItem("_test_quota", "x".repeat(100000));
+    localStorage.removeItem("_test_quota");
+    out.push("  ✓ Écriture OK — il reste de la place");
+  } catch (e) {
+    out.push("  ❌ ÉCHEC : stockage PLEIN");
+    out.push("  → Clique sur un bouton « Vider » ci-dessous");
+  }
+  out.push("");
+
+  out.push("=== NAVIGATEUR ===");
+  out.push("  " + location.href);
+  out.push("  " + navigator.userAgent.substring(0, 110));
+} catch (e) {
+  out.push("ERREUR diagnostic : " + e.message);
+}
+document.getElementById("out").textContent = out.join("\n");
+</script>
+
+
+<div id="socialBootInfo" style="background:#0d2015;color:#86efac;padding:14px;border-radius:12px;margin-top:14px;font-family:monospace;font-size:11px;white-space:pre-wrap"></div>
+<script>
+setTimeout(function(){
+  var el = document.getElementById("socialBootInfo");
+  if (!el) return;
+  var lines = [];
+  lines.push("=== BARRE SOCIALE (BOOTSTRAP) ===");
+  lines.push("  injectSocialBar défini  : " + (typeof injectSocialBar));
+  lines.push("  .footer-social-bar DOM  : " + (document.querySelector(".footer-social-bar") ? "OUI ✓" : "NON ❌"));
+  lines.push("  #site-footer             : " + (document.querySelector("#site-footer") ? "OUI" : "NON"));
+  lines.push("  #site-footer .footer     : " + (document.querySelector("#site-footer .footer") ? "OUI" : "NON"));
+  lines.push("  .footer-bottom           : " + (document.querySelector(".footer-bottom") ? "OUI" : "NON"));
+  lines.push("  Tentatives bootstrap     : " + (window.__lgdSocialBootAttempts || 0));
+  lines.push("  Résultat                 : " + (window.__lgdSocialBootResult || "?"));
+
+  lines.push("");
+  lines.push("=== CONFIG.social ===");
+  lines.push("  " + JSON.stringify(CONFIG && CONFIG.social ? CONFIG.social : "(non défini)"));
+
+  lines.push("");
+  lines.push("=== lgdSocialLinks (localStorage) ===");
+  try {
+    lines.push("  " + (localStorage.getItem("lgdSocialLinks") || "(aucun)"));
+  } catch(e){ lines.push("  erreur: " + e.message); }
+
+  lines.push("");
+  lines.push("=== CSS .footer-social-bar ===");
+  var testDiv = document.createElement("div");
+  testDiv.className = "footer-social-bar";
+  testDiv.style.position = "fixed"; testDiv.style.left = "-9999px"; testDiv.style.top = "0";
+  document.body.appendChild(testDiv);
+  var cs = getComputedStyle(testDiv);
+  lines.push("  display : " + cs.display);
+  lines.push("  visibility : " + cs.visibility);
+  lines.push("  opacity : " + cs.opacity);
+  lines.push("  height (auto) : " + cs.height);
+  document.body.removeChild(testDiv);
+
+  el.textContent = lines.join("\n");
+}, 3500);
+</script>
+
+</body>
+</html>

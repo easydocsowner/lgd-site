@@ -1,0 +1,12 @@
+{
+  "name": "LGD — Le Goût des fruits",
+  "short_name": "LGD",
+  "description": "Jus pressés et compotes maison, 100% naturels",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf9f6",
+  "theme_color": "#0f4d0f",
+  "icons": [
+    { "src": "images/logo-transparent.png", "sizes": "any", "type": "image/png" }
+  ]
+}
