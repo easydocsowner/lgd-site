@@ -895,3 +895,58 @@ function lgdNormPhone(p){
     synchroniser();
   });
 })();
+
+
+/* ===== Comptes clients en ligne (Supabase Auth) ===== */
+(function(){
+  var URL_SB = "https://jkxvzqiicgbvbhpgqzwc.supabase.co";
+  var KEY = "sb_publishable_31gAo7tTelB7JAd_Mwr81g_4GWp_62B";
+
+  // Efface les mots de passe en clair laissés par l'ancien système
+  try{
+    var anciens = JSON.parse(localStorage.getItem("lgdUsers") || "[]");
+    anciens.forEach(function(u){ delete u.pass; });
+    localStorage.setItem("lgdUsers", JSON.stringify(anciens));
+  }catch(e){}
+
+  function appel(chemin, corps){
+    return fetch(URL_SB + "/auth/v1/" + chemin, {
+      method:"POST", headers:{ apikey:KEY, "Content-Type":"application/json" }, body:JSON.stringify(corps)
+    }).then(function(r){
+      return r.json().then(function(d){
+        if(r.ok) return d;
+        var code = d.error_code || d.code;
+        var msg = code === "invalid_credentials" ? "Email ou mot de passe incorrect."
+          : code === "user_already_exists" ? "Cet email est déjà inscrit. Connecte-toi."
+          : code === "weak_password" ? "Mot de passe trop faible."
+          : code === "signup_disabled" ? "Les inscriptions sont fermées."
+          : d.msg || d.error_description || "Erreur " + r.status;
+        throw new Error(msg);
+      });
+    }, function(){ throw new Error("Pas de connexion internet."); });
+  }
+  function connecter(user){
+    var m = user.user_metadata || {};
+    var u = { nom:m.nom || user.email, tel:m.tel || user.email, email:user.email, createdAt:Date.parse(user.created_at) };
+    setCurrentUser(u);
+    return { ok:true, user:u };
+  }
+  function echec(e){ return { ok:false, msg:e.message }; }
+
+  window.lgdRegisterCloud = function(nom, tel, pass, email){
+    nom = nom.trim(); tel = tel.trim(); email = email.trim().toLowerCase();
+    if(!nom || !tel || !email || pass.length < 6)
+      return Promise.resolve({ ok:false, msg:"Nom, téléphone, email et mot de passe (6 caractères min.) requis." });
+    return appel("signup", { email:email, password:pass, data:{ nom:nom, tel:tel } }).then(function(d){
+      if(!d.access_token) return { ok:false, msg:"Confirme ton email, puis connecte-toi." };
+      return connecter(d.user);
+    }).catch(echec);
+  };
+
+  window.lgdLoginCloud = function(email, pass){
+    if(pass && pass === lgdAdminPass()){ sessionStorage.setItem("lgdAdminAuth","1"); return Promise.resolve({ ok:true, admin:true }); }
+    if(!email.trim() || !pass) return Promise.resolve({ ok:false, msg:"Email et mot de passe requis." });
+    return appel("token?grant_type=password", { email:email.trim().toLowerCase(), password:pass })
+      .then(function(d){ return connecter(d.user); }).catch(echec);
+  };
+})();
