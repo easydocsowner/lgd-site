@@ -1758,6 +1758,10 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
     }).join("");
   }
 
+  window.lgdRafraichirComptes = function(){
+    renderUsers(); renderStats(); populatePromoUsers(); renderPromos();
+  };
+
   function renderUsers(){
     var list = lgdGetUsers().slice().reverse();
     var el = $("#usersList");
@@ -1766,11 +1770,12 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
       return '<div class="admin-list-item">' +
         '<div><strong>' + (u.nom||"") + '</strong> · ' + (u.tel||"") + (u.email ? ' · ' + u.email : '') + (u.role==="admin" ? ' <span class="admin-badge">Admin</span>' : '') + (u.suspended ? ' <span class="admin-badge" style="background:#fee2e2;color:#b91c1c">Suspendu</span>' : '') + '</div>' +
         '<div class="muted">Inscrit le ' + new Date(u.createdAt).toLocaleString("fr-FR") + '</div>' +
+        (u.enLigne ? '<div class="muted">Compte en ligne : à gérer dans Supabase → Authentication → Users</div></div>' :
         '<div class="admin-actions">' +
           '<button class="admin-btn small secondary" onclick="window.__toggleSuspend(\'' + u.tel + '\')">' + (u.suspended ? 'Réactiver' : 'Suspendre') + '</button>' +
           '<button class="admin-btn small secondary" onclick="window.__toggleAdmin(\'' + u.tel + '\')">' + (u.role==="admin" ? 'Retirer admin' : 'Promouvoir admin') + '</button>' +
           '<button class="admin-btn small danger" onclick="window.__delUser(\'' + u.tel + '\')">Supprimer</button>' +
-        '</div></div>';
+        '</div></div>');
     }).join("");
   }
 
@@ -2243,5 +2248,38 @@ document.addEventListener("DOMContentLoaded", function(){
 });
 </script>
 
+<script>
+(function(){
+  var URL_SB = "https://jkxvzqiicgbvbhpgqzwc.supabase.co";
+  var KEY = "sb_publishable_31gAo7tTelB7JAd_Mwr81g_4GWp_62B";
+  // Les noms sont saisis par les clients : on retire tout caractère dangereux
+  function propre(v){ return String(v || "").replace(/[<>"'`\\&]/g, "").slice(0, 80); }
+
+  function chargerComptes(){
+    window.lgdJeton().then(function(t){
+      return fetch(URL_SB + "/rest/v1/rpc/liste_comptes", {
+        method:"POST", headers:{ apikey:KEY, Authorization:"Bearer " + t, "Content-Type":"application/json" }, body:"{}"
+      });
+    }).then(function(r){
+      if(r.status === 401 || r.status === 403){
+        localStorage.removeItem("lgdCloudSession");
+        throw new Error("Ce compte n'est pas l'admin. Réessaie.");
+      }
+      if(!r.ok) throw new Error("Erreur " + r.status);
+      return r.json();
+    }).then(function(liste){
+      lgdSaveUsers(liste.map(function(c){
+        return { nom:propre(c.nom), tel:propre(c.tel || c.email), email:propre(c.email),
+                 createdAt:Date.parse(c.cree), role:"user", suspended:false, enLigne:true };
+      }));
+      window.lgdRafraichirComptes();
+    }).catch(function(e){ alert("❌ Comptes non chargés : " + e.message); });
+  }
+
+  document.querySelectorAll('.admin-tab[data-tab="users"], .admin-tab[data-tab="promo"]').forEach(function(b){
+    b.addEventListener("click", chargerComptes);
+  });
+})();
+</script>
 </body>
 </html>
