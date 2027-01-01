@@ -1837,6 +1837,7 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
   }
 
   /* ===== POSTS (Actualités) ===== */
+  window.renderPostsAdmin = renderPostsAdmin;
   function renderPostsAdmin(){
     var list = lgdGetPosts().slice().reverse();
     var el = $("#postsAdminList");

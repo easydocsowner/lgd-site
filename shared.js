@@ -788,3 +788,110 @@ function lgdNormPhone(p){
   if(s.charAt(0) === "0" && s.length > 8) s = s.slice(1);
   return s;
 }
+
+
+/* ===== Actualités en ligne (Supabase) ===== */
+(function(){
+  var URL_SB = "https://jkxvzqiicgbvbhpgqzwc.supabase.co";
+  var KEY = "sb_publishable_31gAo7tTelB7JAd_Mwr81g_4GWp_62B";
+  var SESSION = "lgdCloudSession";
+
+  function lire(){ try{ return JSON.parse(localStorage.getItem(SESSION)); }catch(e){ return null; } }
+  function garder(s){
+    s.expire = Date.now() + (s.expires_in - 60) * 1000;
+    localStorage.setItem(SESSION, JSON.stringify(s));
+    return s.access_token;
+  }
+  function auth(type, corps){
+    return fetch(URL_SB + "/auth/v1/token?grant_type=" + type, {
+      method:"POST", headers:{ apikey:KEY, "Content-Type":"application/json" }, body:JSON.stringify(corps)
+    }).then(function(r){ if(!r.ok) throw new Error("Connexion refusée"); return r.json(); }).then(garder);
+  }
+
+  function formulaire(){
+    return new Promise(function(ok, non){
+      var d = document.createElement("div");
+      d.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:20px";
+      var champ = "display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border-radius:10px;border:1px solid #ccc;font-size:16px";
+      d.innerHTML = '<form style="background:#fff;color:#111;padding:20px;border-radius:16px;width:100%;max-width:340px">' +
+        '<strong>Connexion pour publier en ligne</strong>' +
+        '<input type="email" name="mail" placeholder="E-mail Supabase" required style="' + champ + '">' +
+        '<input type="password" name="mdp" placeholder="Mot de passe" required style="' + champ + '">' +
+        '<button type="submit" style="' + champ + ';background:#166534;color:#fff">Se connecter</button>' +
+        '<button type="button" style="' + champ + '">Annuler</button></form>';
+      document.body.appendChild(d);
+      var f = d.querySelector("form");
+      d.querySelector('button[type="button"]').onclick = function(){ d.remove(); non(new Error("Annulé")); };
+      f.onsubmit = function(e){
+        e.preventDefault();
+        auth("password", { email:f.mail.value.trim(), password:f.mdp.value })
+          .then(function(t){ d.remove(); ok(t); })
+          .catch(function(){ alert("E-mail ou mot de passe incorrect, ou pas de réseau."); });
+      };
+    });
+  }
+  function jeton(){
+    var s = lire();
+    if(s && Date.now() < s.expire) return Promise.resolve(s.access_token);
+    if(s) return auth("refresh_token", { refresh_token:s.refresh_token }).catch(formulaire);
+    return formulaire();
+  }
+
+  function synchroniser(){
+    return fetch(URL_SB + "/rest/v1/posts?select=data&data=not.is.null&order=created_at.desc&limit=20",
+      { headers:{ apikey:KEY }, cache:"no-store" })
+    .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(lignes){
+      var anciens = lgdGetPosts();
+      if(!localStorage.getItem("lgdPostsAncien")){
+        try{ localStorage.setItem("lgdPostsAncien", JSON.stringify(anciens)); }catch(e){}
+      }
+      var liste = lignes.reverse().map(function(l){
+        var p = l.data;
+        var local = anciens.find(function(x){ return x.id === p.id; });
+        if(local){ p.likes = local.likes || []; p.comments = local.comments || []; }
+        return p;
+      });
+      lgdSavePosts(liste);
+      if(document.getElementById("feedContainer") && window.pageInit) window.pageInit();
+      if(window.renderPostsAdmin) window.renderPostsAdmin();
+      if(window.updateNewsBadge) window.updateNewsBadge();
+    })
+    .catch(function(e){ console.warn("Actualités hors ligne", e); });
+  }
+
+  var ajoutLocal = window.lgdAddPost;
+  window.lgdAddPost = function(p){
+    var res = ajoutLocal(p);
+    if(!res.ok) return res;
+    jeton().then(function(t){
+      return fetch(URL_SB + "/rest/v1/posts", {
+        method:"POST",
+        headers:{ apikey:KEY, Authorization:"Bearer " + t, "Content-Type":"application/json" },
+        body:JSON.stringify({ data:res.post })
+      });
+    }).then(function(r){
+      if(!r.ok) throw new Error("Erreur " + r.status);
+      alert("✅ Actualité publiée en ligne : tout le monde peut la voir.");
+      return synchroniser();
+    }).catch(function(e){
+      alert("❌ Non publiée en ligne (" + e.message + "). Elle n'est visible que sur ce téléphone.");
+    });
+    return res;
+  };
+
+  document.addEventListener("DOMContentLoaded", function(){
+    var supprimerLocal = window.__delPost;
+    if(supprimerLocal) window.__delPost = function(id){
+      supprimerLocal(id);
+      if(lgdGetPosts().some(function(p){ return p.id === id; })) return;
+      jeton().then(function(t){
+        return fetch(URL_SB + "/rest/v1/posts?data->>id=eq." + encodeURIComponent(id), {
+          method:"DELETE", headers:{ apikey:KEY, Authorization:"Bearer " + t }
+        });
+      }).then(function(r){ if(!r.ok) throw new Error("Erreur " + r.status); })
+        .catch(function(e){ alert("❌ Pas supprimée en ligne (" + e.message + ")."); });
+    };
+    synchroniser();
+  });
+})();
