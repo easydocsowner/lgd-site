@@ -1324,8 +1324,8 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
 
         <div id="panel-login">
           <form id="loginForm" novalidate>
-            <label>Email
-              <input type="text" id="loginIdent" placeholder="toi@email.com" autocomplete="username" required>
+            <label>Téléphone ou email
+              <input type="text" id="loginIdent" placeholder="06 825 7460 ou toi@email.com" autocomplete="username" required>
             </label>
             <label>Mot de passe
               <div class="pw-wrap">
@@ -1356,7 +1356,7 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
             </label>
             <label>Mot de passe
               <div class="pw-wrap">
-                <input type="password" id="regPass" placeholder="6 caractères minimum" autocomplete="new-password" required minlength="6">
+                <input type="password" id="regPass" placeholder="4 caractères minimum" autocomplete="new-password" required minlength="4">
                 <button type="button" class="pw-eye" data-target="regPass">${eyeIcon()}</button>
               </div>
               <div class="pw-meter"><div class="pw-meter-fill" id="pwMeter"></div></div>
@@ -1419,26 +1419,24 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
 
       document.getElementById("loginForm").addEventListener("submit", function(e){
         e.preventDefault();
-        lgdLoginCloud(document.getElementById("loginIdent").value, document.getElementById("loginPass").value).then(function(r){
+        var r = lgdLogin(document.getElementById("loginIdent").value, document.getElementById("loginPass").value);
         if(r.admin){ location.href = "admin.html"; return; }
         if(!r.ok){ document.getElementById("loginMsg").textContent = r.msg || "Erreur"; return; }
         render();
-        });
       });
 
       document.getElementById("registerForm").addEventListener("submit", function(e){
         e.preventDefault();
         var terms = document.getElementById("regTerms");
         if(!terms.checked){ document.getElementById("regMsg").textContent = "Accepte les conditions pour continuer."; return; }
-        lgdRegisterCloud(
+        var r = lgdRegister(
           document.getElementById("regNom").value,
           document.getElementById("regTel").value,
           document.getElementById("regPass").value,
           document.getElementById("regEmail").value
-        ).then(function(r){
+        );
         if(!r.ok){ document.getElementById("regMsg").textContent = r.msg; return; }
         render();
-        });
       });
 
       document.getElementById("forgotLink").addEventListener("click", function(e){

@@ -1758,10 +1758,6 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
     }).join("");
   }
 
-  window.lgdRafraichirComptes = function(){
-    renderUsers(); renderStats(); populatePromoUsers(); renderPromos();
-  };
-
   function renderUsers(){
     var list = lgdGetUsers().slice().reverse();
     var el = $("#usersList");
@@ -1770,12 +1766,11 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
       return '<div class="admin-list-item">' +
         '<div><strong>' + (u.nom||"") + '</strong> · ' + (u.tel||"") + (u.email ? ' · ' + u.email : '') + (u.role==="admin" ? ' <span class="admin-badge">Admin</span>' : '') + (u.suspended ? ' <span class="admin-badge" style="background:#fee2e2;color:#b91c1c">Suspendu</span>' : '') + '</div>' +
         '<div class="muted">Inscrit le ' + new Date(u.createdAt).toLocaleString("fr-FR") + '</div>' +
-        (u.enLigne ? '<div class="muted">Compte en ligne : à gérer dans Supabase → Authentication → Users</div></div>' :
         '<div class="admin-actions">' +
           '<button class="admin-btn small secondary" onclick="window.__toggleSuspend(\'' + u.tel + '\')">' + (u.suspended ? 'Réactiver' : 'Suspendre') + '</button>' +
           '<button class="admin-btn small secondary" onclick="window.__toggleAdmin(\'' + u.tel + '\')">' + (u.role==="admin" ? 'Retirer admin' : 'Promouvoir admin') + '</button>' +
           '<button class="admin-btn small danger" onclick="window.__delUser(\'' + u.tel + '\')">Supprimer</button>' +
-        '</div></div>');
+        '</div></div>';
     }).join("");
   }
 
@@ -1821,11 +1816,14 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
 
   window.__delProd = function(id){
     if(!confirm("Supprimer ce produit ?")) return;
-    var extra = adminProducts().filter(function(p){ return p.id !== id; });
+    var extra = adminProducts();
+    var idx = extra.findIndex(function(p){ return p.id === id; });
+    if(idx >= 0){ extra.splice(idx, 1); saveAdminProducts(extra); }
     var del = deletedIds();
     if(del.indexOf(id) === -1) del.push(id);
-    lgdPublierCatalogue(extra, del).then(function(){ location.reload(); })
-      .catch(function(err){ alert("❌ Pas supprimé : " + err.message); });
+    localStorage.setItem(DELETED_KEY, JSON.stringify(del));
+    if(window.LGD_ALL_PRODUITS) window.LGD_ALL_PRODUITS = window.LGD_ALL_PRODUITS.filter(function(p){ return p.id !== id; });
+    renderProducts();
   };
 
   function renderNotifications(){
@@ -1839,7 +1837,6 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
   }
 
   /* ===== POSTS (Actualités) ===== */
-  window.renderPostsAdmin = renderPostsAdmin;
   function renderPostsAdmin(){
     var list = lgdGetPosts().slice().reverse();
     var el = $("#postsAdminList");
@@ -2036,11 +2033,11 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
     var id = Math.max(maxId + 1, 1000);
     var product = { id: id, nom: nom, desc: desc, descLongue: descLongue, emoji: emoji, image: lastProductPhoto || "", cat: cat, subcat: subcat, badge: badge, note: 5, avis: 0, ingredients: [], tailles: [{ id: "std", nom: tailleNom, prix: prix }] };
     list.push(product);
-    msg.textContent = "Publication en cours..."; msg.className = "admin-msg";
-    lgdPublierCatalogue(list, deletedIds()).then(function(){
-      msg.textContent = "✓ Produit publié en ligne : " + nom; msg.className = "admin-msg ok";
-      setTimeout(function(){ location.reload(); }, 1000);
-    }).catch(function(err){ msg.textContent = "❌ Non publié : " + err.message; msg.className = "admin-msg err"; });
+    try { localStorage.setItem(PRODUCTS_KEY, JSON.stringify(list)); }
+    catch(err){ msg.textContent = "Stockage plein : photo trop lourde."; msg.className = "admin-msg err"; return; }
+    msg.textContent = "✓ Produit ajouté : " + nom + " — rechargement dans 1 s";
+    msg.className = "admin-msg ok";
+    setTimeout(function(){ location.reload(); }, 1000);
   });
 
   /* Photo post */
@@ -2121,15 +2118,13 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
     var p = list.find(function(x){ return x.code === code; });
     if(!p) return;
     p.active = p.active === false ? true : false;
-    lgdPromoEnLigne("POST", p).then(function(){ lgdSavePromos(list); renderPromos(); })
-      .catch(function(err){ alert("❌ " + err.message); });
+    lgdSavePromos(list);
+    renderPromos();
   };
   window.__delPromo = function(code){
     if(!confirm("Supprimer ce code promo ?")) return;
-    lgdPromoEnLigne("DELETE", code).then(function(){
-      lgdSavePromos(lgdGetPromos().filter(function(x){ return x.code !== code; }));
-      renderPromos();
-    }).catch(function(err){ alert("❌ " + err.message); });
+    lgdSavePromos(lgdGetPromos().filter(function(x){ return x.code !== code; }));
+    renderPromos();
   };
   window.__copyPromo = function(code){
     try {
@@ -2166,14 +2161,12 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
     var list = lgdGetPromos();
     if(list.some(function(p){ return p.code === code; })){ msg.textContent = "Ce code existe déjà."; msg.className = "admin-msg err"; return; }
     var newPromo = { code: code, percent: percent, min: min, userPhone: userPhone, active: true, createdAt: Date.now() };
-    lgdPromoEnLigne("POST", newPromo).then(function(){
-      list.push(newPromo);
-      if(!lgdSavePromos(list)){ msg.textContent = "Stockage saturé."; msg.className = "admin-msg err"; return; }
-      msg.textContent = "✓ Code " + code + " créé (-" + percent + "%)" + (userPhone ? " pour " + userPhone : " (tous clients)");
-      msg.className = "admin-msg ok";
-      document.getElementById("promoForm").reset();
-      renderPromos();
-    }).catch(function(err){ msg.textContent = "❌ Non publié : " + err.message; msg.className = "admin-msg err"; });
+    list.push(newPromo);
+    if(!lgdSavePromos(list)){ msg.textContent = "Stockage saturé."; msg.className = "admin-msg err"; return; }
+    msg.textContent = "✓ Code " + code + " créé (-" + percent + "%)" + (userPhone ? " pour " + userPhone : " (tous clients)");
+    msg.className = "admin-msg ok";
+    document.getElementById("promoForm").reset();
+    renderPromos();
   });
 
   document.querySelectorAll(".admin-tab").forEach(function(t){
@@ -2248,38 +2241,5 @@ document.addEventListener("DOMContentLoaded", function(){
 });
 </script>
 
-<script>
-(function(){
-  var URL_SB = "https://jkxvzqiicgbvbhpgqzwc.supabase.co";
-  var KEY = "sb_publishable_31gAo7tTelB7JAd_Mwr81g_4GWp_62B";
-  // Les noms sont saisis par les clients : on retire tout caractère dangereux
-  function propre(v){ return String(v || "").replace(/[<>"'`\\&]/g, "").slice(0, 80); }
-
-  function chargerComptes(){
-    window.lgdJeton().then(function(t){
-      return fetch(URL_SB + "/rest/v1/rpc/liste_comptes", {
-        method:"POST", headers:{ apikey:KEY, Authorization:"Bearer " + t, "Content-Type":"application/json" }, body:"{}"
-      });
-    }).then(function(r){
-      if(r.status === 401 || r.status === 403){
-        localStorage.removeItem("lgdCloudSession");
-        throw new Error("Ce compte n'est pas l'admin. Réessaie.");
-      }
-      if(!r.ok) throw new Error("Erreur " + r.status);
-      return r.json();
-    }).then(function(liste){
-      lgdSaveUsers(liste.map(function(c){
-        return { nom:propre(c.nom), tel:propre(c.tel || c.email), email:propre(c.email),
-                 createdAt:Date.parse(c.cree), role:"user", suspended:false, enLigne:true };
-      }));
-      window.lgdRafraichirComptes();
-    }).catch(function(e){ alert("❌ Comptes non chargés : " + e.message); });
-  }
-
-  document.querySelectorAll('.admin-tab[data-tab="users"], .admin-tab[data-tab="promo"]').forEach(function(b){
-    b.addEventListener("click", chargerComptes);
-  });
-})();
-</script>
 </body>
 </html>
