@@ -1044,19 +1044,3 @@ function lgdNormPhone(p){
     return appliquerLocal(c);
   };
 })();
-
-
-/* ===== Commandes en ligne (Supabase) ===== */
-(function(){
-  var URL_SB = "https://jkxvzqiicgbvbhpgqzwc.supabase.co";
-  var KEY = "sb_publishable_31gAo7tTelB7JAd_Mwr81g_4GWp_62B";
-  var enregistrerLocal = window.lgdSaveOrder;
-  window.lgdSaveOrder = function(o){
-    enregistrerLocal(o);
-    fetch(URL_SB + "/rest/v1/commandes", {
-      method:"POST", keepalive:true,
-      headers:{ apikey:KEY, "Content-Type":"application/json" },
-      body:JSON.stringify({ data:o })
-    }).catch(function(e){ console.warn("Commande non envoyée", e); });
-  };
-})();

@@ -1758,10 +1758,6 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
     }).join("");
   }
 
-  window.lgdRafraichirCommandes = function(){
-    renderStats(); renderOrders(); renderCharts();
-  };
-
   window.lgdRafraichirComptes = function(){
     renderUsers(); renderStats(); populatePromoUsers(); renderPromos();
   };
@@ -2282,51 +2278,6 @@ document.addEventListener("DOMContentLoaded", function(){
 
   document.querySelectorAll('.admin-tab[data-tab="users"], .admin-tab[data-tab="promo"]').forEach(function(b){
     b.addEventListener("click", chargerComptes);
-  });
-})();
-</script>
-<script>
-(function(){
-  var URL_SB = "https://jkxvzqiicgbvbhpgqzwc.supabase.co";
-  var KEY = "sb_publishable_31gAo7tTelB7JAd_Mwr81g_4GWp_62B";
-  // Les commandes viennent de visiteurs : on retire tout caractère dangereux
-  function propre(v){ return String(v || "").replace(/[<>"'`\\&]/g, "").slice(0, 200); }
-
-  function chargerCommandes(){
-    window.lgdJeton().then(function(t){
-      return fetch(URL_SB + "/rest/v1/commandes?select=data&order=created_at.desc&limit=200",
-        { headers:{ apikey:KEY, Authorization:"Bearer " + t }, cache:"no-store" });
-    }).then(function(r){
-      if(r.status === 401 || r.status === 403){ localStorage.removeItem("lgdCloudSession"); }
-      if(!r.ok) throw new Error("Erreur " + r.status);
-      return r.json();
-    }).then(function(lignes){
-      var liste = lignes.reverse().map(function(l){
-        var o = l.data || {}, c = o.client || {};
-        return {
-          id:propre(o.id), date:Number(o.date) || 0, total:Number(o.total) || 0,
-          client:{ nom:propre(c.nom), tel:propre(c.tel), adresse:propre(c.adresse) },
-          items:(Array.isArray(o.items) ? o.items : []).map(function(i){
-            return { qte:Number(i.qte) || 0, nom:propre(i.nom), taille:propre(i.taille) };
-          })
-        };
-      });
-      if(!localStorage.getItem("lgdOrdersAncien"))
-        localStorage.setItem("lgdOrdersAncien", localStorage.getItem("lgdOrders") || "[]");
-      localStorage.setItem("lgdOrders", JSON.stringify(liste));
-      var st = lgdStats();
-      st.orders = liste.length;
-      st.revenue = liste.reduce(function(n, o){ return n + o.total; }, 0);
-      lgdSaveStats(st);
-      window.lgdRafraichirCommandes();
-    }).catch(function(e){ alert("❌ Commandes non chargées : " + e.message); });
-  }
-
-  document.querySelectorAll('.admin-tab[data-tab="orders"]').forEach(function(b){
-    b.addEventListener("click", chargerCommandes);
-  });
-  document.addEventListener("DOMContentLoaded", function(){
-    if(sessionStorage.getItem("lgdAdminAuth") === "1") chargerCommandes();
   });
 })();
 </script>
