@@ -837,6 +837,8 @@ function lgdNormPhone(p){
     return formulaire();
   }
 
+  window.lgdJeton = jeton;
+
   function synchroniser(){
     return fetch(URL_SB + "/rest/v1/posts?select=data&data=not.is.null&order=created_at.desc&limit=20",
       { headers:{ apikey:KEY }, cache:"no-store" })
@@ -949,4 +951,49 @@ function lgdNormPhone(p){
     return appel("token?grant_type=password", { email:email.trim().toLowerCase(), password:pass })
       .then(function(d){ return connecter(d.user); }).catch(echec);
   };
+})();
+
+
+/* ===== Produits en ligne (Supabase) ===== */
+(function(){
+  var URL_SB = "https://jkxvzqiicgbvbhpgqzwc.supabase.co";
+  var KEY = "sb_publishable_31gAo7tTelB7JAd_Mwr81g_4GWp_62B";
+  var TABLE = URL_SB + "/rest/v1/catalogue";
+
+  function lire(chemin){
+    return fetch(TABLE + chemin, { headers:{ apikey:KEY }, cache:"no-store" })
+      .then(function(r){ if(!r.ok) throw new Error("Erreur " + r.status); return r.json(); });
+  }
+  function enregistrer(data, maj){
+    localStorage.setItem("lgdAdminProducts", JSON.stringify(data.ajoutes || []));
+    localStorage.setItem("lgdDeletedProducts", JSON.stringify(data.supprimes || []));
+    localStorage.setItem("lgdCatalogueMaj", String(maj));
+  }
+
+  window.lgdPublierCatalogue = function(ajoutes, supprimes){
+    var data = { ajoutes:ajoutes, supprimes:supprimes }, maj = Date.now();
+    return window.lgdJeton().then(function(t){
+      return fetch(TABLE, {
+        method:"POST",
+        headers:{ apikey:KEY, Authorization:"Bearer " + t, "Content-Type":"application/json", Prefer:"resolution=merge-duplicates" },
+        body:JSON.stringify({ id:1, data:data, maj:maj })
+      });
+    }).then(function(r){
+      if(r.status === 401 || r.status === 403){
+        localStorage.removeItem("lgdCloudSession");
+        throw new Error("Ce compte n'est pas l'admin. Réessaie.");
+      }
+      if(!r.ok) throw new Error("Erreur " + r.status);
+      enregistrer(data, maj);
+    });
+  };
+
+  // Télécharge le catalogue seulement s'il a changé
+  lire("?select=maj&id=eq.1").then(function(l){
+    if(!l.length || String(l[0].maj) === localStorage.getItem("lgdCatalogueMaj")) return;
+    return lire("?select=data,maj&id=eq.1").then(function(d){
+      enregistrer(d[0].data, d[0].maj);
+      location.reload();
+    });
+  }).catch(function(e){ console.warn("Catalogue hors ligne", e); });
 })();
