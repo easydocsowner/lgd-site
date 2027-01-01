@@ -997,3 +997,50 @@ function lgdNormPhone(p){
     });
   }).catch(function(e){ console.warn("Catalogue hors ligne", e); });
 })();
+
+
+/* ===== Codes promo en ligne (Supabase) ===== */
+(function(){
+  var URL_SB = "https://jkxvzqiicgbvbhpgqzwc.supabase.co";
+  var KEY = "sb_publishable_31gAo7tTelB7JAd_Mwr81g_4GWp_62B";
+
+  // Admin : enregistre ou supprime un code en ligne
+  window.lgdPromoEnLigne = function(methode, promoCode){
+    return window.lgdJeton().then(function(t){
+      var h = { apikey:KEY, Authorization:"Bearer " + t, "Content-Type":"application/json" };
+      if(methode === "DELETE")
+        return fetch(URL_SB + "/rest/v1/promos?code=eq." + encodeURIComponent(promoCode), { method:"DELETE", headers:h });
+      h.Prefer = "resolution=merge-duplicates";
+      return fetch(URL_SB + "/rest/v1/promos", { method:"POST", headers:h, body:JSON.stringify({ code:promoCode.code, data:promoCode }) });
+    }).then(function(r){
+      if(r.status === 401 || r.status === 403){
+        localStorage.removeItem("lgdCloudSession");
+        throw new Error("Ce compte n'est pas l'admin. Réessaie.");
+      }
+      if(!r.ok) throw new Error("Erreur " + r.status);
+    });
+  };
+
+  // Client : vérifie le code saisi (les autres codes restent secrets)
+  var appliquerLocal = panierStore.appliquerPromo;
+  panierStore.appliquerPromo = function(code){
+    var c = (code || "").trim().toUpperCase();
+    if(!c) return appliquerLocal(code);
+    var trouve;
+    try{
+      var x = new XMLHttpRequest();
+      x.open("POST", URL_SB + "/rest/v1/rpc/promo", false);
+      x.setRequestHeader("apikey", KEY);
+      x.setRequestHeader("Content-Type", "application/json");
+      x.send(JSON.stringify({ c:c }));
+      if(x.status !== 200) throw new Error(x.status);
+      trouve = JSON.parse(x.responseText || "null");
+    }catch(e){ return { ok:false, msg:"Impossible de vérifier le code. Vérifie ta connexion." }; }
+    var liste = [];
+    try{ liste = JSON.parse(localStorage.getItem("lgdPromoCodes") || "[]"); }catch(e){}
+    liste = liste.filter(function(p){ return p.code !== c; });
+    if(trouve) liste.push(trouve);
+    localStorage.setItem("lgdPromoCodes", JSON.stringify(liste));
+    return appliquerLocal(c);
+  };
+})();

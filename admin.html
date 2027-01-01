@@ -2116,13 +2116,15 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
     var p = list.find(function(x){ return x.code === code; });
     if(!p) return;
     p.active = p.active === false ? true : false;
-    lgdSavePromos(list);
-    renderPromos();
+    lgdPromoEnLigne("POST", p).then(function(){ lgdSavePromos(list); renderPromos(); })
+      .catch(function(err){ alert("❌ " + err.message); });
   };
   window.__delPromo = function(code){
     if(!confirm("Supprimer ce code promo ?")) return;
-    lgdSavePromos(lgdGetPromos().filter(function(x){ return x.code !== code; }));
-    renderPromos();
+    lgdPromoEnLigne("DELETE", code).then(function(){
+      lgdSavePromos(lgdGetPromos().filter(function(x){ return x.code !== code; }));
+      renderPromos();
+    }).catch(function(err){ alert("❌ " + err.message); });
   };
   window.__copyPromo = function(code){
     try {
@@ -2159,12 +2161,14 @@ body[data-page="admin"] { padding-bottom: 18px !important; }
     var list = lgdGetPromos();
     if(list.some(function(p){ return p.code === code; })){ msg.textContent = "Ce code existe déjà."; msg.className = "admin-msg err"; return; }
     var newPromo = { code: code, percent: percent, min: min, userPhone: userPhone, active: true, createdAt: Date.now() };
-    list.push(newPromo);
-    if(!lgdSavePromos(list)){ msg.textContent = "Stockage saturé."; msg.className = "admin-msg err"; return; }
-    msg.textContent = "✓ Code " + code + " créé (-" + percent + "%)" + (userPhone ? " pour " + userPhone : " (tous clients)");
-    msg.className = "admin-msg ok";
-    document.getElementById("promoForm").reset();
-    renderPromos();
+    lgdPromoEnLigne("POST", newPromo).then(function(){
+      list.push(newPromo);
+      if(!lgdSavePromos(list)){ msg.textContent = "Stockage saturé."; msg.className = "admin-msg err"; return; }
+      msg.textContent = "✓ Code " + code + " créé (-" + percent + "%)" + (userPhone ? " pour " + userPhone : " (tous clients)");
+      msg.className = "admin-msg ok";
+      document.getElementById("promoForm").reset();
+      renderPromos();
+    }).catch(function(err){ msg.textContent = "❌ Non publié : " + err.message; msg.className = "admin-msg err"; });
   });
 
   document.querySelectorAll(".admin-tab").forEach(function(t){
